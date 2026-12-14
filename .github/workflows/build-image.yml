@@ -100,9 +100,15 @@ jobs:
         run: |
           set -euo pipefail
           repo_path="${IMAGE#ghcr.io/}"
-          tok="$(curl -fsSL "https://ghcr.io/token?scope=repository:${repo_path}:pull" | jq -r .token)"
+          # The token endpoint 403s when the package does not exist yet (first
+          # build) — treat that as "no token": an anonymous manifest check is
+          # enough for a public package, and a non-200 simply means
+          # "not published yet".
+          tok="$(curl -sS "https://ghcr.io/token?scope=repository:${repo_path}:pull" | jq -r '.token // empty')"
+          auth_args=()
+          if [ -n "${tok}" ]; then auth_args=(-H "Authorization: Bearer ${tok}"); fi
           code="$(curl -s -o /tmp/manifest.json -w '%{http_code}' \
-            -H "Authorization: Bearer ${tok}" \
+            "${auth_args[@]}" \
             -H 'Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json' \
             "https://ghcr.io/v2/${repo_path}/manifests/${TAG}")"
           if [ "${code}" != "200" ]; then
@@ -112,7 +118,7 @@ jobs:
           fi
           cfg_digest="$(jq -r .config.digest /tmp/manifest.json)"
           base_label="$(curl -fsSL \
-            -H "Authorization: Bearer ${tok}" \
+            "${auth_args[@]}" \
             "https://ghcr.io/v2/${repo_path}/blobs/${cfg_digest}" \
             | jq -r '.config.Labels["com.demomanca.llama-swap-llamampere.base-image-digest"] // empty')"
           if [ "${base_label}" = "${BASE_DIGEST}" ]; then
