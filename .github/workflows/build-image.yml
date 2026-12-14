@@ -97,26 +97,38 @@ jobs:
         env:
           TAG: ${{ steps.resolve.outputs.tag }}
           BASE_DIGEST: ${{ steps.resolve.outputs.base_digest }}
+          # github.token is the run's own registry credential (packages: write
+          # granted above) — works for public and private packages alike; not
+          # user-controlled input.
+          REG_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo_path="${IMAGE#ghcr.io/}"
-          # The token endpoint 403s when the package does not exist yet (first
-          # build) — treat that as "no token": an anonymous manifest check is
-          # enough for a public package, and a non-200 simply means
-          # "not published yet".
-          tok="$(curl -sS "https://ghcr.io/token?scope=repository:${repo_path}:pull" | jq -r '.token // empty')"
-          auth_args=()
-          if [ -n "${tok}" ]; then auth_args=(-H "Authorization: Bearer ${tok}"); fi
+          auth_args=(-H "Authorization: Bearer ${REG_TOKEN}")
+          accept='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'
           code="$(curl -s -o /tmp/manifest.json -w '%{http_code}' \
-            "${auth_args[@]}" \
-            -H 'Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json' \
+            "${auth_args[@]}" -H "Accept: ${accept}" \
             "https://ghcr.io/v2/${repo_path}/manifests/${TAG}")"
           if [ "${code}" != "200" ]; then
             echo "skip=false" >> "${GITHUB_OUTPUT}"
             echo "not published yet (${TAG}) — will build"
             exit 0
           fi
-          cfg_digest="$(jq -r .config.digest /tmp/manifest.json)"
+          # buildx may push an OCI index: resolve the amd64 entry first, then
+          # read the config blob for the recorded labels.
+          manifest_file="/tmp/manifest.json"
+          if jq -e '.manifests' /tmp/manifest.json >/dev/null 2>&1; then
+            mdigest="$(jq -r '[.manifests[] | select(.platform.architecture=="amd64" and .platform.os=="linux") | .digest][0] // empty' /tmp/manifest.json)"
+            if [ -z "${mdigest}" ]; then
+              echo "skip=false" >> "${GITHUB_OUTPUT}"
+              echo "published manifest has no amd64 entry — rebuilding ${TAG}"
+              exit 0
+            fi
+            curl -fsS -o /tmp/manifest-amd64.json "${auth_args[@]}" -H "Accept: ${accept}" \
+              "https://ghcr.io/v2/${repo_path}/manifests/${mdigest}"
+            manifest_file="/tmp/manifest-amd64.json"
+          fi
+          cfg_digest="$(jq -r .config.digest "${manifest_file}")"
           base_label="$(curl -fsSL \
             "${auth_args[@]}" \
             "https://ghcr.io/v2/${repo_path}/blobs/${cfg_digest}" \
