@@ -1,0 +1,63 @@
+# Example compose stack for the llama-swap-llamampere image.
+#
+# Paths below are placeholders — adjust to your host. Dockhand note: on a
+# hawser (remote-agent) host use ABSOLUTE host paths; relative stack paths
+# resolve against Dockhand's own data dir, not the target host.
+#
+# The llamAmpere engine is baked into the image at
+# /opt/llamampere/current — no engine volume needed.
+
+services:
+  llama-swap:
+    image: ghcr.io/demomanca/llama-swap-llamampere:latest   # or pin a version tag, e.g. :v0.9.0.1
+    container_name: llama-swap
+    restart: unless-stopped
+
+    # Host networking: simplest, and required if your config's `peers` target
+    # is an IPv6-only or host-DNS name. Bridge also works (add
+    # ports: ["8080:8080"] and drop network_mode).
+    network_mode: host
+
+    # Run as your user so cache files stay owned by you (GPU device nodes
+    # are 0666 on most nvidia installs; no extra groups needed).
+    user: "1000:1000"
+
+    environment:
+      LLAMA_SWAP_CONFIG: /etc/llama-swap/config/config.yaml
+      LLAMA_SWAP_LISTEN: 0.0.0.0:8080
+      LLAMA_SWAP_WATCH_CONFIG: "true"   # hot-reload the config file
+
+    volumes:
+      - ./config.yaml:/etc/llama-swap/config/config.yaml:ro
+      - ./models:/models:ro
+      - ./cache:/data/cache
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+    # /health is a public llama-swap endpoint (not gated by apiKeys).
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+    # Give llama-swap time to flush slot state / prompt-cache on shutdown.
+    stop_grace_period: 60s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    # Dockhand: point "release notes" at this repo (optional). To opt OUT of
+    # Dockhand auto-updates instead, add: dockhand.update: "false"
+    labels:
+      dockhand.changelog.url: "https://github.com/demomanca/llama-swap-llamampere/releases"

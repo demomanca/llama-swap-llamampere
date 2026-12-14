@@ -1,0 +1,56 @@
+# Example llama-swap config for the llama-swap-llamampere image.
+#
+# Mount it at /etc/llama-swap/config/config.yaml (the image's default config
+# path) or point LLAMA_SWAP_CONFIG at wherever you mount it.
+#
+# Container paths assumed (see examples/docker-compose.yml):
+#   /models      <- your GGUF directory (mounted)
+#   /data/cache  <- cache/slot state (mounted)
+#   /opt/llamampere/current  <- baked-in llamAmpere engine (inside the image)
+#
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mostlygeek/llama-swap/refs/heads/main/docs/config-schema.json
+
+healthCheckTimeout: 500
+logLevel: info
+
+macros:
+  # The llamAmpere engine baked into this image:
+  "llamampere": >
+    /opt/llamampere/current/llama-server
+
+  # The image also ships mainline engines in /usr/local/bin if you want them:
+  # "llama": >
+  #   /usr/local/bin/llama-server
+
+# Optional: require an API key on inference endpoints.
+# llama-swap also supports ${env.VAR} macros, so secrets can stay out of this
+# file entirely (set them as container environment variables instead).
+# apiKeys:
+#   - "${env.LLAMA_SWAP_API_KEY}"
+
+models:
+  "example-model":
+    # ${PORT} is assigned by llama-swap; ${llamampere} expands to the macro.
+    # Keep --host 127.0.0.1: llama-swap proxies to it; nothing else needs to
+    # reach the engine directly.
+    cmd: |
+      ${llamampere}
+      -m /models/example-model.gguf
+      --port ${PORT} --host 127.0.0.1
+      --jinja
+    name: "Example Model"
+    description: "Replace with your model."
+
+    capabilities:
+      in:
+        - text
+      out:
+        - text
+      tools: true
+      context: 16384
+
+  # llamAmpere-specific flags worth knowing (see upstream README):
+  #   --preset 8dense-headless     tuned presets for 8/10/12/16/24 GB cards
+  #   --cache-disk-path ...        on-disk prompt cache
+  #   --slot-save-path ...         checkpoint slot state across restarts
+  #   --warm-prefill               warm the prompt cache at load time
