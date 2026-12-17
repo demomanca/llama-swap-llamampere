@@ -43,6 +43,10 @@ jobs:
         id: resolve
         env:
           TAG_INPUT: ${{ github.event.inputs.llamampere_tag }}
+          # Authenticate the public-API calls: unauthenticated requests from
+          # shared runner IPs hit the 60/hour rate limit (403); the run's own
+          # token raises that to 5000/hour. Not user-controlled input.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
@@ -50,7 +54,7 @@ jobs:
           if [ -n "${TAG_INPUT}" ]; then
             tag="${TAG_INPUT}"
           else
-            tag="$(curl -fsSL "https://api.github.com/repos/${UPSTREAM}/releases/latest" | jq -r .tag_name)"
+            tag="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/${UPSTREAM}/releases/latest" | jq -r .tag_name)"
           fi
           case "${tag}" in v*) ;; *) tag="v${tag}";; esac
           # strict format check: the tag later flows into GitHub expressions
@@ -61,7 +65,7 @@ jobs:
           fi
 
           # 2) exact linux asset name (naming could drift; match by pattern)
-          asset="$(curl -fsSL "https://api.github.com/repos/${UPSTREAM}/releases/tags/${tag}" \
+          asset="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/${UPSTREAM}/releases/tags/${tag}" \
             | jq -r '[.assets[].name | select(test("^llamampere-.*-linux-x86_64-cuda12-server\\.tar$"))][0] // empty')"
           if [ -z "${asset}" ]; then
             echo "::error::no linux-x86_64-cuda12 server tarball in ${UPSTREAM}@${tag}"
