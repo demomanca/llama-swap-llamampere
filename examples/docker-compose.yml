@@ -60,4 +60,4 @@ services:
     # Dockhand: point "release notes" at this repo (optional). To opt OUT of
     # Dockhand auto-updates instead, add: dockhand.update: "false"
     labels:
-      dockhand.changelog.url: "https://github.com/demomanca/llama-swap-llamampere/releases"
+      dockhand.changelog.url: "https://git.spinifex.cloud/demomanca/llama-swap-llamampere"

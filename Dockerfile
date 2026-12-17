@@ -16,7 +16,7 @@
 #       /opt/llamampere/current/llama-server
 #
 # Build args (CI resolves them automatically — see
-# .github/workflows/build-image.yml):
+# .forgejo/workflows/build-image.yml):
 #   BASE_IMAGE          base image (pinned by digest in CI)
 #   LLAMAMPERE_TAG      llamAmpere release tag, e.g. v0.9.0.1
 #   LLAMAMPERE_ASSET    release asset name (derived from the tag)
@@ -31,7 +31,7 @@ FROM ${BASE_IMAGE}
 ARG LLAMAMPERE_TAG=v0.9.0.1
 ARG LLAMAMPERE_ASSET=llamampere-${LLAMAMPERE_TAG}-linux-x86_64-cuda12-server.tar
 ARG BASE_IMAGE_DIGEST=unknown
-ARG SOURCE_URL=https://github.com/demomanca/llama-swap-llamampere
+ARG SOURCE_URL=https://git.spinifex.cloud/demomanca/llama-swap-llamampere
 
 LABEL org.opencontainers.image.title="llama-swap-llamampere" \
       org.opencontainers.image.description="llama-swap unified CUDA image with the llamAmpere llama.cpp-fork engine baked in" \

@@ -1,6 +1,6 @@
 # llama-swap + llamAmpere — prebuilt Docker image
 
-[![build-image](https://github.com/demomanca/llama-swap-llamampere/actions/workflows/build-image.yml/badge.svg)](https://github.com/demomanca/llama-swap-llamampere/actions/workflows/build-image.yml)
+[![build-image](https://git.spinifex.cloud/demomanca/llama-swap-llamampere/actions/workflows/build-image.yml/badge.svg)](https://git.spinifex.cloud/demomanca/llama-swap-llamampere/actions/workflows/build-image.yml)
 
 A Docker image that combines **[llama-swap](https://github.com/mostlygeek/llama-swap)** (the
 model-swapping OpenAI-compatible proxy for llama.cpp-style servers) with the
@@ -33,7 +33,7 @@ The image is **amd64-only** (llamAmpere ships x86_64 binaries).
 ```yaml
 services:
   llama-swap:
-    image: ghcr.io/demomanca/llama-swap-llamampere:latest
+    image: git.spinifex.cloud/demomanca/llama-swap-llamampere:latest
     container_name: llama-swap
     restart: unless-stopped
     network_mode: host            # or bridge + ports: ["8080:8080"]
@@ -106,14 +106,14 @@ check usually finds something. Notes:
 Inspect what's inside:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/demomanca/llama-swap-llamampere:latest
+docker buildx imagetools inspect git.spinifex.cloud/demomanca/llama-swap-llamampere:latest
 # org.opencontainers.image.version = llamAmpere tag
 # com.demomanca.llama-swap-llamampere.base-image-digest = base image digest
 ```
 
 ## How the rebuild pipeline works
 
-[`.github/workflows/build-image.yml`](.github/workflows/build-image.yml) runs:
+[`.forgejo/workflows/build-image.yml`](.forgejo/workflows/build-image.yml) runs:
 
 - **daily** (05:17 UTC cron), **on push** touching the Dockerfile/workflow, or
   **manually** (Actions → build-image → Run workflow, optionally with an
